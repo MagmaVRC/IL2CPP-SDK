@@ -35,7 +35,7 @@ class Log; class FileSystem; class Bus; class Hotkeys; class Nameplates; class T
 class Deob; class Studio; class Clipboard; class Perf; class License; class WorldScripts;
 class Console; class Explorer; class Photon; class Modules; class Telemetry; class Il2Cpp;
 class Udon; class PlayerApi; class Net; class Notify; class Relay;
-class App; class Avatars; class Hud; class Actuation; class PlayerManager;
+class App; class Avatars; class Hud; class Actuation; class PlayerManager; class StreamerMode;
 // UI objects (unix/ui.hpp, except Hotkey and StudioPage which live in unix/services/core.hpp)
 class UISurface; class UIPage; class UISubPage; class UISection; class UIMainMenuPage;
 class UIMainMenuSubPage;
@@ -467,6 +467,7 @@ public:
     template <class = void> [[nodiscard]] ::UNIx::Hud&           Hud();
     template <class = void> [[nodiscard]] ::UNIx::Actuation&     Actuation();
     template <class = void> [[nodiscard]] ::UNIx::PlayerManager& PlayerManager();
+    template <class = void> [[nodiscard]] ::UNIx::StreamerMode&  StreamerMode();
 
     template <class = void> [[nodiscard]] std::string    GetName() const;
     template <class = void> [[nodiscard]] unix_host_kind GetKind() const;
@@ -537,6 +538,7 @@ protected:
     UNIX_SERVICE_ACCESSOR(Hud,          Hud)
     UNIX_SERVICE_ACCESSOR(Actuation,    Actuation)
     UNIX_SERVICE_ACCESSOR(PlayerManager, PlayerManager)
+    UNIX_SERVICE_ACCESSOR(StreamerMode, StreamerMode)
 #undef UNIX_SERVICE_ACCESSOR
 };
 
@@ -837,6 +839,7 @@ UNIX_DEFINE_SERVICE(Avatars,      Avatars)
 UNIX_DEFINE_SERVICE(Hud,          Hud)
 UNIX_DEFINE_SERVICE(Actuation,    Actuation)
 UNIX_DEFINE_SERVICE(PlayerManager, PlayerManager)
+UNIX_DEFINE_SERVICE(StreamerMode, StreamerMode)
 
 template <> struct std::hash<UNIx::Player> {
     std::size_t operator()(UNIx::Player p) const noexcept { return std::hash<void*>{}(p.Raw()); }

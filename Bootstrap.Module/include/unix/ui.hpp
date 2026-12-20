@@ -92,6 +92,12 @@ inline void UNIX_CC TrampUser(void* ud, const unix_user_ev* e) {
     NodeScope s(n);
     if (s && n->fn) n->fn(e);
 }
+inline void UNIX_CC TrampUserTab(void* ud, uint32_t, bool shown) {
+    auto* n = static_cast<Node*>(ud);
+    if (!n) return;
+    NodeScope s(n);
+    if (s && n->fn) n->fn(&shown);
+}
 inline void UNIX_CC TrampPlayer(void* ud, const unix_player_ev* e) {
     auto* n = static_cast<Node*>(ud);
     if (!n || !e) return;
@@ -779,6 +785,13 @@ public:
     template <class = void> UIUserButton& SetVisible(bool on);
     /// <summary>Grey this button out; a disabled button ignores presses.</summary>
     template <class = void> UIUserButton& SetEnabled(bool on);
+    /// <summary>A short line under the label while the button shows as a tile on the tabbed user page.</summary>
+    template <class = void> UIUserButton& SetDetail(std::string_view text);
+    /// <summary>How the button shows as a tile on the tabbed user page: a switch for a toggle, lit
+    /// while On, and a warning colour for Danger.</summary>
+    template <class = void> UIUserButton& SetStyle(UserButtonStyle style);
+    /// <summary>Shows the tile as a toggle in the given state.</summary>
+    template <class = void> UIUserButton& SetToggle(bool on);
     /// <summary>Show this button only for selections the predicate accepts. It is asked when
     /// the selection changes and on UserPage::Refresh, never per frame. Empty clears it.</summary>
     template <class = void> UIUserButton& SetVisibleWhen(std::function<bool()> predicate);
@@ -807,6 +820,11 @@ public:
     /// share one container, so this is the top of the actions block: below the profile
     /// header, ahead of everything native. Two rows asking for it both land at the top.</summary>
     template <class = void> UIUserRow& SetFront(bool front = true);
+    /// <summary>Put this row, and the foldouts added to it, into a tab of the tabbed user page.</summary>
+    /// <param name="tab">A UserPageTab value or an id from UserPage::AddTab.</param>
+    /// <returns>False when the row or the tab is unknown.</returns>
+    template <class = void> bool SetTab(uint32_t tab);
+    template <class = void> bool SetTab(UserPageTab tab);
     /// <summary>A collapsible section on the user page, placed after this row and shown to the
     /// same audience. It takes the same controls a page foldout does.</summary>
     /// <param name="title">Header text.</param>
@@ -820,6 +838,9 @@ public:
     template <class = void> UISubPage AddSubPage(std::string_view name, Sprite icon = Sprite::None);
     /// <summary>Show or hide this row and its buttons, on top of its audience.</summary>
     template <class = void> UIUserRow& SetVisible(bool on);
+    /// <summary>The heading of the card this row shows as on the tabbed user page.</summary>
+    /// <param name="hint">Muted text after the title; may be empty.</param>
+    template <class = void> UIUserRow& SetTitle(std::string_view title, std::string_view hint = {});
     /// <summary>The row's GameObject on the open user page, or null.</summary>
     template <class = void> [[nodiscard]] void* GetObject() const;
     template <class = void> void Remove();
@@ -852,6 +873,8 @@ public:
 
     /// <summary>Show or hide this pill on top of its audience.</summary>
     template <class = void> UIUserPill& SetVisible(bool on);
+    /// <summary>The key this pill is listed under, and its card, in the tabbed user page's Info tab.</summary>
+    template <class = void> UIUserPill& SetLabel(std::string_view key, UserPillGroup group);
     template <class = void> void Remove();
 private:
     unix_handle m_handle{};
@@ -2558,6 +2581,26 @@ UIUserButton& UIUserButton::SetEnabled(bool on) {
     return *this;
 }
 
+template <class>
+UIUserButton& UIUserButton::SetDetail(std::string_view text) {
+    UNIX_USE(users, set_button_detail);
+    detail::g_d.users_set_button_detail(detail::g_self, m_handle, Sv(text));
+    return *this;
+}
+
+template <class>
+UIUserButton& UIUserButton::SetStyle(UserButtonStyle style) {
+    UNIX_USE(users, set_button_style);
+    detail::g_d.users_set_button_style(detail::g_self, m_handle, static_cast<uint32_t>(style));
+    return *this;
+}
+
+template <class>
+UIUserButton& UIUserButton::SetToggle(bool on) {
+    return SetStyle(static_cast<UserButtonStyle>(static_cast<uint32_t>(UserButtonStyle::Toggle) |
+                                                 (on ? static_cast<uint32_t>(UserButtonStyle::On) : 0u)));
+}
+
 namespace detail {
 /// <summary>Predicate closures by button handle. The user page API is UnityMain-only, so
 /// this needs no lock.</summary>
@@ -2632,6 +2675,17 @@ UIUserRow& UIUserRow::SetFront(bool front) {
 }
 
 template <class>
+bool UIUserRow::SetTab(uint32_t tab) {
+    UNIX_USE(users, set_row_tab);
+    return detail::g_d.users_set_row_tab(detail::g_self, m_handle, tab);
+}
+
+template <class>
+bool UIUserRow::SetTab(UserPageTab tab) {
+    return SetTab(static_cast<uint32_t>(tab));
+}
+
+template <class>
 UIFoldout UIUserRow::AddFoldout(std::string_view title, bool expanded, bool background,
                                 bool autoSeparators) {
     UNIX_USE(users, add_foldout);
@@ -2659,6 +2713,13 @@ UIUserRow& UIUserRow::SetVisible(bool on) {
 }
 
 template <class>
+UIUserRow& UIUserRow::SetTitle(std::string_view title, std::string_view hint) {
+    UNIX_USE(users, set_row_title);
+    detail::g_d.users_set_row_title(detail::g_self, m_handle, Sv(title), Sv(hint));
+    return *this;
+}
+
+template <class>
 void* UIUserRow::GetObject() const {
     UNIX_USE(users, control_object);
     return detail::g_d.users_control_object(detail::g_self, m_handle);
@@ -2674,6 +2735,13 @@ template <class>
 UIUserPill& UIUserPill::SetVisible(bool on) {
     UNIX_USE(users, set_control_visible);
     detail::g_d.users_set_control_visible(detail::g_self, m_handle, on);
+    return *this;
+}
+
+template <class>
+UIUserPill& UIUserPill::SetLabel(std::string_view key, UserPillGroup group) {
+    UNIX_USE(users, set_pill_label);
+    detail::g_d.users_set_pill_label(detail::g_self, m_handle, Sv(key), static_cast<uint32_t>(group));
     return *this;
 }
 
@@ -2955,6 +3023,13 @@ public:
 
     template <class = void> ActionItem AddButton(std::string_view label,
                                                  std::function<void()> onClick = {});
+    /// <summary>A pedal that acts only when held, like VRChat's Reset Avatar: the ring fills
+    /// while it is held and onHold runs once it is released past two thirds of the fill. A
+    /// tap does nothing. Since 8.2.</summary>
+    /// <param name="hint">Ring text, such as "Hold to respawn.", or empty for none.</param>
+    template <class = void> ActionItem AddHoldButton(std::string_view label,
+                                                     std::function<void()> onHold,
+                                                     std::string_view hint = {});
     /// <param name="state">Polled by the menu for the tick. Keep it cheap and pure.</param>
     template <class = void> ActionItem AddToggle(std::string_view label,
                                                  std::function<bool()> state,
@@ -3136,6 +3211,22 @@ ActionItem ActionPage::AddButton(std::string_view label, std::function<void()> o
     d.label    = Sv(label);
     d.on_click = slot.click ? &detail::AmClickThunk : nullptr;
     d.ud       = &slot;
+    return ActionItem{ detail::g_d.action_add_item(detail::g_self, &d) };
+}
+
+template <class>
+ActionItem ActionPage::AddHoldButton(std::string_view label, std::function<void()> onHold,
+                                     std::string_view hint) {
+    UNIX_USE(action, add_item);
+    auto& slot = detail::g_amSlots.emplace_back();
+    slot.click = std::move(onHold);
+    unix_am_desc d{};
+    d.size     = sizeof(d);
+    d.label    = Sv(label);
+    d.on_click = slot.click ? &detail::AmClickThunk : nullptr;
+    d.ud       = &slot;
+    d.hold     = true;
+    d.hint     = Sv(hint);
     return ActionItem{ detail::g_d.action_add_item(detail::g_self, &d) };
 }
 

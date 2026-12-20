@@ -260,6 +260,17 @@ UNIX_EXPORT (users, remove_info_pill,    unix_status, (unix_self, unix_handle), 
 UNIX_EXPORT (users, page_object,         void*,       (unix_self),                                        .since = UNIX_VER(8,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
 UNIX_EXPORT (users, actions_object,      void*,       (unix_self),                                        .since = UNIX_VER(8,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
 UNIX_EXPORT (users, control_object,      void*,       (unix_self, unix_handle),                           .since = UNIX_VER(8,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (users, set_row_tab,         bool,        (unix_self, unix_handle, uint32_t),                 .since = UNIX_VER(8,3,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (users, add_tab,             uint32_t,    (unix_self, unix_str, unix_icon, uint32_t),         .since = UNIX_VER(8,3,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (users, remove_tab,          unix_status, (unix_self, uint32_t),                              .since = UNIX_VER(8,3,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (users, on_tab,              unix_handle, (unix_self, uint32_t, unix_cb_user_tab, void*),     .since = UNIX_VER(8,3,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (users, off_tab,             unix_status, (unix_self, unix_handle),                           .since = UNIX_VER(8,3,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (users, select_tab,          bool,        (unix_self, uint32_t),                              .since = UNIX_VER(8,3,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (users, selected_tab,        uint32_t,    (unix_self),                                        .since = UNIX_VER(8,3,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (users, set_row_title,       unix_status, (unix_self, unix_handle, unix_str, unix_str),       .since = UNIX_VER(8,3,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (users, set_button_detail,   unix_status, (unix_self, unix_handle, unix_str),                 .since = UNIX_VER(8,3,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (users, set_button_style,    unix_status, (unix_self, unix_handle, uint32_t),                 .since = UNIX_VER(8,3,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (users, set_pill_label,      unix_status, (unix_self, unix_handle, unix_str, uint32_t),       .since = UNIX_VER(8,3,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
 
 UNIX_EXPORT (tween, anchored_pos,  unix_handle, (unix_self, void*, unix_vec2, unix_vec2, uint32_t, uint32_t, unix_cb_tween, void*), .since = UNIX_VER(7,0,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .replacement = "tween.play", .code = "UNIX0046", .thread = Thread::UnityMain)
 UNIX_EXPORT (tween, local_pos,     unix_handle, (unix_self, void*, unix_vec3, unix_vec3, uint32_t, uint32_t, unix_cb_tween, void*), .since = UNIX_VER(7,0,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .replacement = "tween.play", .code = "UNIX0047", .thread = Thread::UnityMain)
@@ -512,6 +523,10 @@ UNIX_EXPORT (relay, set_stream,       unix_status,      (unix_self, uint32_t, ui
 UNIX_EXPORT (relay, find_peer,        unix_status,      (unix_self, unix_str, unix_relay_peer*),                                           .since = UNIX_VER(7,5,0), .caps = unix_cap_relay, .thread = Thread::UnityMain)
 
 UNIX_EXPORT (voice, on_processed, unix_handle, (unix_self, uint32_t, unix_cb_voice_pcm, void*), .since = UNIX_VER(8,2,0), .caps = unix_cap_players, .thread = Thread::Any)
+
+UNIX_EXPORT (streamer, active,    bool, (unix_self),                     .since = UNIX_VER(8,2,0), .thread = Thread::Any)
+UNIX_EXPORT (streamer, desktop,   bool, (unix_self),                     .since = UNIX_VER(8,2,0), .thread = Thread::Any)
+UNIX_EXPORT (streamer, mask_self, bool, (unix_self, unix_str, unix_str), .since = UNIX_VER(8,2,0), .thread = Thread::Any)
 
 #undef UNIX_EXPORT
 #undef UNIX_REMOVED

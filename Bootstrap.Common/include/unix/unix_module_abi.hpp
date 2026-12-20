@@ -7,7 +7,7 @@
 #define UNIX_ABI          1u
 #define UNIX_VER(ma, mi, pa) ((uint32_t)((ma) & 0xFFu) << 16 | \
                               (uint32_t)((mi) & 0xFFu) <<  8 | (uint32_t)((pa) & 0xFFu))
-#define UNIX_SDK_VERSION  UNIX_VER(8, 2, 0)
+#define UNIX_SDK_VERSION  UNIX_VER(8, 3, 0)
 #define UNIX_CC           __cdecl
 #define UNIX_BIND_REQ_V1  32u     // the FROZEN 7.0 stride floor, never sizeof (§3.2)
 
@@ -327,6 +327,7 @@ typedef void (UNIX_CC* unix_cb_hover)      (void* ud, const unix_hover_ev*);
 typedef void (UNIX_CC* unix_cb_avatar)     (void* ud, const unix_avatar_ev*);
 typedef void (UNIX_CC* unix_cb_app)        (void* ud, const unix_app_ev*);
 typedef void (UNIX_CC* unix_cb_module)     (void* ud, const unix_module_ev*);
+typedef void (UNIX_CC* unix_cb_user_tab)   (void* ud, uint32_t tab, bool shown);
 
 /* ---- tween descriptors ---- */
 
@@ -420,9 +421,12 @@ struct unix_cmd_desc    { uint32_t size; unix_str name, help; unix_cb_command on
 // `page` makes it open another Action Menu page instead of firing `on_click`.
 // `icon` names a field of VRChat's own menu icon table (home, options, tools, back, ...);
 // `texture` is a UnityEngine.Texture2D and wins when both are given.
+// `hold` (8.2) fires on_click only after the pedal is held, like VRChat's Reset Avatar; a tap
+// does nothing. `hint` is the ring text shown with it.
 struct unix_am_desc     { uint32_t size; unix_str label, icon; void* texture;
                           unix_handle page; unix_cb_widget on_click; unix_cb_avail state;
                           void* ud; bool back;
+                          bool hold; unix_str hint;
                           static constexpr uint32_t kAbiTag = 0x616d6900u; };
 // `signature` and `is_static` are what HookPersistence::ResolveAndRegister needs to fill a
 // PendingHook; without them the class/method pair is ambiguous. Inline char arrays, not
@@ -493,6 +497,15 @@ typedef bool (UNIX_CC* unix_cb_user_pill)(void* ud, const unix_user_ev*, unix_us
 struct unix_user_pill_desc { uint32_t size; uint32_t kind, line, audience;
                              unix_cb_user_pill provide; void* ud;
                              static constexpr uint32_t kAbiTag = 0x75706400u; };
+// The card of the tabbed user page's Info tab a pill is listed in (users.set_pill_label).
+typedef enum : uint32_t {
+    unix_pill_group_account = 0, unix_pill_group_session, unix_pill_group_avatar, unix_pill_group_detection,
+} unix_user_pill_group;
+// How a row button shows as a tile in the tabbed user page (users.set_button_style); bits combine.
+typedef enum : uint32_t {
+    unix_user_button_plain = 0, unix_user_button_toggle = 1u<<0, unix_user_button_on = 1u<<1,
+    unix_user_button_danger = 1u<<2,
+} unix_user_button_style;
 
 // deob.offsets payloads (§6.6). Offsets only: vrc_types.hpp's structs carry live IL2CPP class,
 // singleton and method pointers this row must not hand out, and have no leading `size`.

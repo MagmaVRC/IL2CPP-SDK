@@ -193,6 +193,33 @@ namespace UNIx {
         ExternalUser   = 3,
     };
 
+    /// <summary>Built-in tabs of the user page. Tabs a module adds with users.add_tab get ids from 100 up.</summary>
+    enum class UserPageTab : uint32_t {
+        Profile = 0,
+        Extras  = 1,
+        Relay   = 2,
+        Collar  = 3,
+        History = 4,
+        Info    = 5,
+        Tags    = 6,
+    };
+
+    /// <summary>The Info tab card an info pill is listed in.</summary>
+    enum class UserPillGroup : uint32_t {
+        Account   = 0,
+        Session   = 1,
+        Avatar    = 2,
+        Detection = 3,
+    };
+
+    /// <summary>How a row button shows as a tile on the tabbed user page; values combine.</summary>
+    enum class UserButtonStyle : uint32_t {
+        Plain  = 0,
+        Toggle = 1u << 0,
+        On     = 1u << 1,
+        Danger = 1u << 2,
+    };
+
     enum class PerfSetting : int32_t {
         MasterTextureLimit = 0,
         AntiAliasing = 1,

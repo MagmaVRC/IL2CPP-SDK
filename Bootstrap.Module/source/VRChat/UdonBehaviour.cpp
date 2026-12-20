@@ -1087,11 +1087,12 @@ namespace IL2CPP::VRChat {
         }
 
         // The parameter overloads are statics on NetworkCalling that take the receiver first;
-        // UdonBehaviour itself only has the parameterless instance send.
+        // UdonBehaviour itself only has the parameterless instance send. They all share one
+        // name, so the parameter count is what picks the overload.
         const int argc = static_cast<int>(boxed.size());
-        const std::string method = "SendCustomNetworkEvent" + std::to_string(argc);
-        Method m = MethodHandler::resolve("VRC.SDK3.UdonNetworkCalling.NetworkCalling", method, argc + 3);
-        if (!m) return fail(method + " unresolved");
+        Method m = MethodHandler::resolve("VRC.SDK3.UdonNetworkCalling.NetworkCalling",
+                                          "SendCustomNetworkEvent", argc + 3);
+        if (!m) return fail(std::format("NetworkCalling.SendCustomNetworkEvent({} args) unresolved", argc + 3));
 
         auto str = String::create(eventName);
         int iTarget = static_cast<int>(target);

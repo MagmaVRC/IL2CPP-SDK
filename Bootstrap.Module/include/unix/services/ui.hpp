@@ -89,6 +89,23 @@ public:
     template <class = void> [[nodiscard]] void* GetPageObject() const;
     /// <summary>The container of the open user page's action rows, or null.</summary>
     template <class = void> [[nodiscard]] void* GetActionsObject() const;
+    /// <summary>A tab after the built-in ones on the tabbed user page; shown only while
+    /// something in it is visible. Fill it with UIUserRow::SetTab.</summary>
+    /// <returns>The tab id (100 and up), or unix_absent when the name is empty.</returns>
+    template <class = void> uint32_t AddTab(std::string_view name, Sprite icon = Sprite::None,
+                                            UserPageAudience audience = UserPageAudience::All);
+    /// <summary>Remove a tab this module added; its rows go back to the Profile tab.</summary>
+    template <class = void> Status RemoveTab(uint32_t tab);
+    /// <summary>Called with true when the tab becomes the shown one, with false when it stops
+    /// being it, and with true again when the user changes while it is shown.</summary>
+    template <class = void> [[nodiscard]] Subscription OnTab(uint32_t tab, std::function<void(bool shown)> fn);
+    template <class = void> [[nodiscard]] Subscription OnTab(UserPageTab tab, std::function<void(bool shown)> fn);
+    /// <summary>Show a tab on the open user page.</summary>
+    /// <returns>False when the tabbed layout is not on the open page or the tab is not shown.</returns>
+    template <class = void> bool SelectTab(uint32_t tab);
+    template <class = void> bool SelectTab(UserPageTab tab);
+    /// <summary>The tab shown on the open user page; Profile when the tabbed layout is off.</summary>
+    template <class = void> [[nodiscard]] uint32_t SelectedTab() const;
 };
 
 /// <summary>One entry of the QuickMenu's page stack. `page` is set only for this module's
@@ -212,6 +229,17 @@ public:
     template <class = void> Status SetCullDistance(float metres);
     /// <summary>Process-global, not per-module. Needs unix_cap_host_settings.</summary>
     template <class = void> Status SetRedundantSuppression(bool on);
+};
+
+/// <summary>Streamer Mode: the local user's name, bio, status and picture are hidden on the desktop output only.</summary>
+class StreamerMode {
+public:
+    /// <summary>True while Streamer Mode is on. Any thread.</summary>
+    template <class = void> [[nodiscard]] bool Active();
+    /// <summary>True only inside the host's desktop ImGui passes, on the thread running them; false for world-space or headset-visible drawing.</summary>
+    template <class = void> [[nodiscard]] bool DrawingToDesktop();
+    /// <summary>True while Streamer Mode is on and the user id, or the display name when the id is empty, is the local user's. Any thread.</summary>
+    template <class = void> [[nodiscard]] bool MaskSelf(std::string_view userId, std::string_view name);
 };
 
 /// <summary>Everything one tween needs. Components of From and To beyond the property's arity
@@ -502,6 +530,51 @@ template <class>
 void* UserPage::GetActionsObject() const {
     UNIX_USE(users, actions_object);
     return detail::g_d.users_actions_object(detail::g_self);
+}
+
+template <class>
+uint32_t UserPage::AddTab(std::string_view name, Sprite icon, UserPageAudience audience) {
+    UNIX_USE(users, add_tab);
+    return detail::g_d.users_add_tab(detail::g_self, Sv(name), detail::MakeIcon(icon),
+                                     static_cast<uint32_t>(audience));
+}
+
+template <class>
+Status UserPage::RemoveTab(uint32_t tab) {
+    UNIX_USE(users, remove_tab);
+    return detail::g_d.users_remove_tab(detail::g_self, tab);
+}
+
+template <class>
+Subscription UserPage::OnTab(uint32_t tab, std::function<void(bool shown)> fn) {
+    UNIX_USE(users, on_tab);
+    if (!fn) return {};
+    detail::Node* n = detail::AllocNode([f = std::move(fn)](const void* p) {
+        f(*static_cast<const bool*>(p));
+    });
+    return detail::Subscribe(detail::g_d.users_on_tab(detail::g_self, tab, &detail::TrampUserTab, n), n);
+}
+
+template <class>
+Subscription UserPage::OnTab(UserPageTab tab, std::function<void(bool shown)> fn) {
+    return OnTab(static_cast<uint32_t>(tab), std::move(fn));
+}
+
+template <class>
+bool UserPage::SelectTab(uint32_t tab) {
+    UNIX_USE(users, select_tab);
+    return detail::g_d.users_select_tab(detail::g_self, tab);
+}
+
+template <class>
+bool UserPage::SelectTab(UserPageTab tab) {
+    return SelectTab(static_cast<uint32_t>(tab));
+}
+
+template <class>
+uint32_t UserPage::SelectedTab() const {
+    UNIX_USE(users, selected_tab);
+    return detail::g_d.users_selected_tab(detail::g_self);
 }
 
 template <class>
@@ -852,6 +925,24 @@ template <class>
 Status Nameplates::SetRedundantSuppression(bool on) {
     UNIX_USE(plates, set_redundant_suppression);
     return detail::g_d.plates_set_redundant_suppression(detail::g_self, on);
+}
+
+template <class>
+bool StreamerMode::Active() {
+    UNIX_USE(streamer, active);
+    return detail::g_d.streamer_active(detail::g_self);
+}
+
+template <class>
+bool StreamerMode::DrawingToDesktop() {
+    UNIX_USE(streamer, desktop);
+    return detail::g_d.streamer_desktop(detail::g_self);
+}
+
+template <class>
+bool StreamerMode::MaskSelf(std::string_view userId, std::string_view name) {
+    UNIX_USE(streamer, mask_self);
+    return detail::g_d.streamer_mask_self(detail::g_self, Sv(userId), Sv(name));
 }
 
 namespace detail {

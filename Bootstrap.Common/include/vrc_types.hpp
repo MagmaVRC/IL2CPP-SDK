@@ -290,11 +290,44 @@ namespace Bootstrap {
         int paramManager;
     };
 
+    // The per-frame pass that re-applies an avatar's fallback materials, run from the avatar
+    // manager's LateUpdate for every renderer of every avatar whose shaders are replaced.
+    struct AvatarMaterialVerifyData {
+        void* Class;
+        // static Void (user, List<renderer entry>, material map): walks one avatar's renderers.
+        void* VerifyList;
+        // static Void (user, Renderer, material map): checks one renderer's shared materials.
+        void* VerifyRenderer;
+        // The material map class and its Boolean (Material, out Material) lookup.
+        void* MapClass;
+        void* MapTryGet;
+        // Class of the list VerifyList walks, its element size and the Renderer's offset in an element.
+        void* ListClass;
+        int elementSize;
+        int elementRenderer;
+        // List<T> and Dictionary<K,V> field offsets.
+        int listItems;
+        int listSize;
+        int listVersion;
+        int mapDictionary;
+        int dictionaryCount;
+        // Static List<Material> the per-renderer check fills with the renderer's materials.
+        void* ScratchListField;
+        void* ScratchListClass;
+    };
+
     struct AssetBundleCacheData {
         void* Class;
         // Builds the CachedAssetBundle every download and cache check goes through:
         // Boolean (ApiModel, String url, UInt64 size, out CachedAssetBundle).
         void* BuildCachedAssetBundle;
+    };
+
+    struct VideoUrlPolicyData {
+        void* Class;
+        // The check every resolved video URL goes through:
+        // Boolean (Uri url, Enum instanceKind).
+        void* IsAllowedUrl;
     };
 
     struct UIPageData {
@@ -1455,6 +1488,129 @@ namespace Bootstrap {
         int idOffset;
         /// <summary>SelectedAvatarPanel field holding the model on show.</summary>
         int selectedPanelModelOffset;
+    };
+
+    /// <summary>The Main Menu's paged avatar list ("ModalPagedAvatarList"), the payload it is
+    /// opened with, and the one pager class that can stand in as a fixed data source.</summary>
+    struct PagedAvatarListPageData {
+        void* Class;
+        int sortDropdown;
+        int filterButton;
+        int payload;
+        void* SetPayloadMethod;
+
+        void* PayloadClass;
+        void* PayloadCtor;
+        int payloadQuery;
+        int payloadTitle;
+        int payloadSource;
+        int payloadAvatar;
+        int payloadCellPrefab;
+        int payloadCellSize;
+        int payloadSort;
+        int payloadAnalytics[3];
+        int payloadSearchMode;
+        int payloadApplySort;
+
+        void* PagerClass;
+        void* PagerCtor;
+        int pagerObservable;
+        int pagerLoading;
+        int pagerDone;
+    };
+
+    /// <summary>The Main Menu's generic paged list ("PagedExpandedList") and the boxed args struct it
+    /// is opened with. Offsets are into the boxed struct.</summary>
+    struct PagedContentListPageData {
+        void* Class;
+        void* ArgsClass;
+        int argsKey;
+        int argsTitle;
+        int argsPager;
+        int argsPrefab;
+        int argsPageName;
+        int argsCellSize;
+    };
+
+    /// <summary>The view model behind one world cell: a DataModel&lt;ApiWorld&gt; built with new T(),
+    /// given its ApiWorld, with the id written to the base's id field.</summary>
+    struct WorldListModelData {
+        void* Class;
+        void* CtorMethod;
+        void* SetWorldMethod;
+        int apiWorldOffset;
+        int idOffset;
+    };
+
+    /// <summary>The Worlds tile on a Main Menu user profile; its Content bind runs once the
+    /// profile layout is built for the user being shown.</summary>
+    struct ProfileWorldListFragmentData {
+        void* Class;
+        void* ContentMethod;
+    };
+
+    /// <summary>The social user cell fragment (gift, portal, friend-request and mutuals badges); its
+    /// Content bind runs each time a list row is bound to a user.</summary>
+    struct SocialUserFragmentData {
+        void* Class;
+        void* ContentMethod;
+    };
+
+    /// <summary>The user cell behaviour that holds a userCellFragment; its private binders take the
+    /// row's user model and run each time a list row is bound to a user.</summary>
+    struct UserCellData {
+        void* Class;
+        void* BindMethods[2];
+        int BindCount;
+        /// <summary>The concrete UserModel class and its APIUser field.</summary>
+        void* UserModelClass;
+        int userModelApiUser;
+    };
+
+    /// <summary>The user card controller beside a UserPresenceIndicator (_fragment): the QuickMenu
+    /// identity card, the Main Menu header card and the friends wing cards. Its private binder stores
+    /// the card's user model.</summary>
+    struct IdentityCardData {
+        void* Class;
+        void* BindMethod;
+        int modelOffset;
+        void* UserModelClass;
+        int userModelApiUser;
+    };
+
+    /// <summary>GPU nameplate placement: each plate writes (anchor.xyz, metres per canvas unit) into the
+    /// manager's main-camera NativeArray at its slot; the nameplate vertex shader billboards canvas-local
+    /// vertices around that anchor.</summary>
+    struct NameplateGpuData {
+        /// <summary>The plate base behaviour (rootCanvas, cullDisableBox, matManager).</summary>
+        void* PlateClass;
+        int anchor;
+        int slot;
+        int rootCanvas;
+        /// <summary>The nameplate manager and its static singleton field.</summary>
+        void* ManagerClass;
+        void* SingletonField;
+        /// <summary>Offset of the main-camera NativeArray`1 (the lower of the two).</summary>
+        int mainArray;
+        /// <summary>Offset of the mirror-pass NativeArray`1 (the higher of the two).</summary>
+        int mirrorArray;
+    };
+
+    /// <summary>The Main Menu left wing panel that always shows the local user's profile.</summary>
+    struct WingProfileData {
+        void* Class;
+    };
+
+    /// <summary>A slot on a Main Menu user profile: it holds one panel prefab and swaps it whenever
+    /// what it shows changes, raising its events as the new content loads and is shown.</summary>
+    struct ProfileSlotData {
+        void* Class;
+        /// <summary>The concrete Action`2 class of the events.</summary>
+        void* EventClass;
+        int Events[5];
+        int EventCount;
+        /// <summary>The GameObject the slot shows now; the slot's other GameObject is the one loading.</summary>
+        int Current;
     };
 
     /// <summary>One avatar cell in the avatar menu lists.</summary>
@@ -2678,10 +2834,25 @@ namespace Bootstrap {
         int missColor;
     };
 
+    /// <summary>VRChat's hand pointer manager: the singleton holding each hand's laser ray and what it hits.</summary>
+    struct VrcPointerManagerData {
+        void* Class = nullptr;
+        void* RayClass = nullptr;
+        void* InstanceField = nullptr;  // il2cppFieldInfo*: static self-typed singleton
+        int   rayA = -1;                // manager offsets of both ray objects, declaration order
+        int   rayB = -1;
+        int   rightRay = -1;            // rayA or rayB; -1 when the hands could not be told apart
+        int   leftRay = -1;
+        int   rayHitType = -1;          // ray offset of the Int32 hit-type flags
+        int   hitUiMask = 0;            // Ui | UiSelectable | Web
+    };
+
     struct VRCTrackingManagerData {
         void* Class;
         int bodyEstimation;
         int inverseScaleRoot;
+        // il2cppMethodInfo*: static Vector3 (): how far the local body has to move, level, to stand under the head.
+        void* HeadOffset;
     };
 
     struct VRCUiShapeDebuggerData {
@@ -2843,6 +3014,36 @@ namespace Bootstrap {
         void* SliderWidgetClass = nullptr;
         int   WidgetSliderField = -1;
         int   WidgetCallbackField[2]{ -1, -1 };
+    };
+
+    /// <summary>Remote player playback: the PoseRecorder's per-frame remote tween step, the
+    /// sample histories it reads, the outputs it writes, and the playout clock it asks for time.</summary>
+    struct RemoteMotionData {
+        void* PoseRecorderClass = nullptr;
+        /// <summary>Native code of the remote tween step, void(PoseRecorder*, MethodInfo*).</summary>
+        void* TweenStep = nullptr;
+        int   PrSyncPhysics = -1;
+        int   PrPoseHistory = -1;
+        int   PrTweenedPose = -1;
+        int   SpPositionHistory = -1;
+        void* ClockClass = nullptr;
+        int   ClockLastFrame = -1;
+        int   ClockCachedSim = -1;
+        int   PeContents = -1;
+        int   PeMuscles = -1;
+        int   PeBodyRotation = -1;
+        int   PeHipPosition = -1;
+        int   PePositionEvent = -1;
+        int   TvTime = -1;
+        int   TvTweenSuccess = -1;
+        void* PositionClass = nullptr;
+        int   PosSync = -1;
+        int   PosVelocity = -1;
+        int   PosPosition = -1;
+        int   PosRotation = -1;
+        int   PosDiscontinuity = -1;
+        /// <summary>FieldInfo* of the static Configuration.MuscleUsedIndices int[].</summary>
+        void* MuscleUsedIndices = nullptr;
     };
 
 } // namespace Bootstrap

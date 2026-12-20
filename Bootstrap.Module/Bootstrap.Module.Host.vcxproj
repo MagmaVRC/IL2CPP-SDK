@@ -42,7 +42,9 @@
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
-  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Label="UserMacros">
+    <UnixSymbols Condition="'$(UnixSymbols)'==''">true</UnixSymbols>
+  </PropertyGroup>
   <PropertyGroup>
     <TargetName>Bootstrap.Module.Host</TargetName>
     <IntDir>$(ProjectDir)x64\$(Configuration)\Host\</IntDir>
@@ -98,6 +100,11 @@
     </Link>
   </ItemDefinitionGroup>
   <Import Project="Bootstrap.Module.items.props" />
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64' And '$(UnixSymbols)'=='true'">
+    <ClCompile>
+      <DebugInformationFormat>OldStyle</DebugInformationFormat>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

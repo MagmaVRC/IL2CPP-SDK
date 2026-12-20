@@ -2,6 +2,7 @@
 #include "ManagedObject.hpp"
 #include <atomic>
 #include <cstdint>
+#include <cstring>
 #include <intrin.h>
 
 namespace IL2CPP::Module {
@@ -64,7 +65,21 @@ namespace IL2CPP::Module {
                     return;
                 }
             }
-            void* fn = reinterpret_cast<void*(IL2CPP_CALLTYPE)(const char*)>(e->m_resolveFunction)(icallName);
+            auto resolveFn = reinterpret_cast<void*(IL2CPP_CALLTYPE)(const char*)>(e->m_resolveFunction);
+            void* fn = resolveFn(icallName);
+            // Unity registers most icalls by bare name; a lookup with a "(...)" signature misses them.
+            if (!fn && icallName) {
+                if (const char* paren = std::strchr(icallName, '(')) {
+                    char bare[256];
+                    const size_t n = static_cast<size_t>(paren - icallName);
+                    if (n > 0 && n < sizeof(bare)) {
+                        std::memcpy(bare, icallName, n);
+                        bare[n] = '\0';
+                        fn = resolveFn(bare);
+                        for (volatile char& c : bare) c = 0;
+                    }
+                }
+            }
             if (fn) m_fn.store(fn, std::memory_order_release);
         }
 
