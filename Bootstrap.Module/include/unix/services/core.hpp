@@ -239,45 +239,6 @@ public:
         detail::g_d.config_set_map(detail::g_self, Sv(key), flat.data(),
                                    static_cast<uint32_t>(flat.size()));
     }
-
-    // Named scalar surface: inline forwarders over the templates above.
-    template <class = void> void SetBool  (std::string_view k, bool v)     { Set<bool>(k, v); }
-    template <class = void> [[nodiscard]] bool GetBool(std::string_view k, bool def = false) const { return Get<bool>(k, def); }
-    template <class = void> void SetInt   (std::string_view k, int32_t v)  { Set<int32_t>(k, v); }
-    template <class = void> [[nodiscard]] int32_t GetInt(std::string_view k, int32_t def = 0) const { return Get<int32_t>(k, def); }
-    template <class = void> void SetI64   (std::string_view k, int64_t v)  { Set<int64_t>(k, v); }
-    template <class = void> [[nodiscard]] int64_t GetI64(std::string_view k, int64_t def = 0) const { return Get<int64_t>(k, def); }
-    template <class = void> void SetU32   (std::string_view k, uint32_t v) { Set<uint32_t>(k, v); }
-    template <class = void> [[nodiscard]] uint32_t GetU32(std::string_view k, uint32_t def = 0) const { return Get<uint32_t>(k, def); }
-    template <class = void> void SetFloat (std::string_view k, float v)    { Set<float>(k, v); }
-    template <class = void> [[nodiscard]] float GetFloat(std::string_view k, float def = 0.f) const { return Get<float>(k, def); }
-    template <class = void> void SetDouble(std::string_view k, double v)   { Set<double>(k, v); }
-    template <class = void> [[nodiscard]] double GetDouble(std::string_view k, double def = 0.0) const { return Get<double>(k, def); }
-    template <class = void> void SetString(std::string_view k, std::string_view v) {
-        UNIX_USE(config, set_string);
-        detail::g_d.config_set_string(detail::g_self, Sv(k), Sv(v));
-    }
-    template <class = void> [[nodiscard]] std::string GetString(std::string_view k,
-                                                                std::string_view def = "") const {
-        return TryGetString(k).value_or(std::string(def));
-    }
-    template <class = void> void SetVec2(std::string_view k, Vec2 v) { Set<Vec2>(k, v); }
-    template <class = void> [[nodiscard]] Vec2 GetVec2(std::string_view k, Vec2 def = {}) const { return Get<Vec2>(k, def); }
-    template <class = void> void SetVec3(std::string_view k, Vec3 v) { Set<Vec3>(k, v); }
-    template <class = void> [[nodiscard]] Vec3 GetVec3(std::string_view k, Vec3 def = {}) const { return Get<Vec3>(k, def); }
-    template <class = void> void SetVec4(std::string_view k, Vec4 v) { Set<Vec4>(k, v); }
-    template <class = void> [[nodiscard]] Vec4 GetVec4(std::string_view k, Vec4 def = {}) const { return Get<Vec4>(k, def); }
-    template <class = void> void SetColor(std::string_view k, Color v) { Set<Color>(k, v); }
-    template <class = void> [[nodiscard]] Color GetColor(std::string_view k,
-                                                         Color def = { 0.f, 0.f, 0.f, 1.f }) const {
-        return Get<Color>(k, def);
-    }
-    template <class = void> void SetStringArray(std::string_view k, const std::vector<std::string>& v) {
-        SetArray<std::string>(k, std::span<const std::string>(v.data(), v.size()));
-    }
-    template <class = void> [[nodiscard]] std::vector<std::string> GetStringArray(std::string_view k) const {
-        return GetArray<std::string>(k);
-    }
 };
 
 /// <summary>The client log. Every write also reaches the console fan-out.</summary>

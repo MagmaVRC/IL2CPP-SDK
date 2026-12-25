@@ -1,6 +1,7 @@
 #pragma once
 
 #include <unix/module.hpp>
+#include <unix/connect.hpp>
 
 #include <VRChat/VRChat.hpp>
 #include <IL2CPP.Module/include/Unity/Transform.hpp>

@@ -195,6 +195,14 @@ public:
         return a.m_handle == b.m_handle;
     }
 
+    /// <summary>Adds a tab with cards. Call it from the page's OnBuild. A page of cards is drawn like the client's own pages and
+    /// shows its cards only, so do not mix them with the tiles and rows below.</summary>
+    template <class = void> UITab AddTab(std::string_view label, Sprite icon = Sprite::Bundle_PuzzlePiece);
+    /// <summary>Adds a card without choosing a tab, for a page that needs only one.</summary>
+    template <class = void> UICard AddCard(std::string_view title, std::string_view note = "");
+    /// <summary>Reads the values on the cards again. Changes by the user and to settings do that by themselves.</summary>
+    template <class = void> void Refresh();
+
     /// <summary>A tile on this surface.</summary>
     /// <param name="onClick">Fired on the Unity main thread. Empty for a decorative tile.</param>
     template <class = void> UIButton AddButton(std::string_view text,
@@ -227,6 +235,8 @@ public:
     template <class = void> UISeparator AddSeparator();
     template <class = void> UITextInput AddTextInput(std::string_view label,
                                                      const TextInputDesc& desc = {});
+    /// <summary>The control that fits a UNIX_SETTING, with its label, range and tooltip. The setting must outlive the page.</summary>
+    template <class T> void AddSetting(Setting<T>& setting);
     /// <summary>A run of rows replaced as a block, for content not known when the page is
     /// built.</summary>
     /// <param name="onPress">Receives the index of the row pressed.</param>
@@ -293,6 +303,8 @@ public:
     template <class = void> UISeparator AddSeparator();
     template <class = void> UITextInput AddTextInput(std::string_view label,
                                                      const TextInputDesc& desc = {});
+    /// <summary>The control that fits a UNIX_SETTING, with its label, range and tooltip. The setting must outlive the page.</summary>
+    template <class T> void AddSetting(Setting<T>& setting);
     template <class = void> UIList AddList(std::function<void(uint32_t)> onPress = {});
     /// <summary>A wrap grid of pill chips, one bool each. A tap flips the chip and its bound flag.</summary>
     /// <param name="onChange">Receives the chip index and its new state, on the Unity main thread.</param>
@@ -416,6 +428,8 @@ public:
     template <class = void> void Remove();
     /// <summary>Stop owning the page: destroying this object then leaves the page standing.</summary>
     void Release() noexcept;
+    /// <summary>Starts a task that ends with this page: at once on the Unity main thread, else in the next frame.</summary>
+    template <class T> TaskHandle Run(Task<T> task, const std::source_location& where = std::source_location::current());
 
 protected:
     /// <summary>Why the page is showing or hiding; meaningful inside OnShow and OnHide.</summary>
@@ -438,6 +452,7 @@ private:
     bool        m_owner = false;
     bool        m_tracked = false;
     PageReason  m_reason = PageReason::None;
+    std::shared_ptr<TaskScope> m_tasks;
 };
 
 /// <summary>One row of a MainMenu page's side list, and the column its controls go on.

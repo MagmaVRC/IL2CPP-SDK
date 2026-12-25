@@ -7,7 +7,7 @@
 #define UNIX_ABI          1u
 #define UNIX_VER(ma, mi, pa) ((uint32_t)((ma) & 0xFFu) << 16 | \
                               (uint32_t)((mi) & 0xFFu) <<  8 | (uint32_t)((pa) & 0xFFu))
-#define UNIX_SDK_VERSION  UNIX_VER(8, 3, 0)
+#define UNIX_SDK_VERSION  UNIX_VER(9, 0, 0)
 #define UNIX_CC           __cdecl
 #define UNIX_BIND_REQ_V1  32u     // the FROZEN 7.0 stride floor, never sizeof (§3.2)
 
@@ -82,7 +82,9 @@ typedef enum : uint64_t {
 // grant with it, because a host holding only the enumerators cannot compute the complement.
 enum : uint64_t { unix_cap_all = (1ull << 27) - 1 };
 
-typedef enum : uint32_t { unix_host_native = 0, unix_host_vm, unix_host_static } unix_host_kind;
+typedef enum : uint32_t {
+    unix_host_native = 0, unix_host_vm, unix_host_static, unix_host_managed
+} unix_host_kind;
 
 typedef enum : uint32_t {
     unix_thread_unknown = 0, unix_thread_unity_main, unix_thread_render,
@@ -408,6 +410,107 @@ typedef bool (UNIX_CC* unix_cb_hud_sample)(void* ud, unix_hud_sample*);
 struct unix_hud_widget_desc { uint32_t size; unix_str id, title; unix_icon icon; float width, interval;
                               bool default_on; unix_cb_hud_sample sample; void* ud;
                               static constexpr uint32_t kAbiTag = 0x68776400u; };
+// ---- 9.0: tasks, components, patches ----
+
+typedef enum : uint32_t {
+    unix_wait_update = 0, unix_wait_late_update, unix_wait_fixed_update,
+    unix_wait_frames,      // `amount` updates from now
+    unix_wait_seconds,     // `amount` seconds of real time, then the next update
+    unix_wait_post_late_update
+} unix_wait_kind;
+// The module is about to be unloaded. `destroy` true: Unity main thread, release what is still
+// waiting. False: the game is quitting or its main thread is stuck, so let go of it untouched.
+typedef void (UNIX_CC* unix_cb_end)(void* ud, bool destroy);
+typedef enum : uint32_t { unix_worker_own_thread = 1u << 0 } unix_worker_flag;
+
+// An object of a watched class came, or is about to be destroyed when `added` is false.
+typedef void  (UNIX_CC* unix_cb_object)(void* ud, void* object, bool added);
+
+typedef void  (UNIX_CC* unix_cb_component_call)(void* peer, void* argument);
+typedef void  (UNIX_CC* unix_cb_component_tick)(void* peer, float dt);
+typedef void* (UNIX_CC* unix_cb_component_make)(void* ud);
+// `original` is the peer this one was copied from by Object.Instantiate, else null.
+typedef void  (UNIX_CC* unix_cb_component_attach)(void* peer, void* component, void* original);
+// A value aggregate: frozen.
+struct unix_component_msg  { unix_str name; unix_cb_component_call call;
+                             static constexpr uint32_t kAbiTag = 0x636d7000u; };
+// A peer is the module's own object behind one component. `base` is a class this module defined
+// before, `base_type` a class of the game; with neither the class derives from MonoBehaviour.
+struct unix_component_desc { uint32_t size; unix_str name, name_space, base_type; uint32_t base;
+                             const unix_component_msg* messages; uint32_t message_count;
+                             unix_cb_component_make make; unix_cb_component_attach attach;
+                             unix_cb_task drop;
+                             unix_cb_component_tick update, late_update, fixed_update; void* ud;
+                             static constexpr uint32_t kAbiTag = 0x636d6500u; };
+
+// One entry of unix_patch_desc::shape is kind << 24 | bytes.
+typedef enum : uint32_t {
+    unix_shape_void = 0, unix_shape_object, unix_shape_integer, unix_shape_real,
+    unix_shape_block, unix_shape_address, unix_shape_pointer   // pointer: an object or an address
+} unix_shape_kind;
+typedef enum : uint32_t {
+    unix_patch_accept_shared = 1u << 0,
+    unix_patch_keep_on = 1u << 1       // failures never turn it off
+} unix_patch_flag;
+// `shape` holds the result, then `this` for an instance method, then the parameters. `args` is
+// empty or the parameter type names, comma separated, for an overload that the shape cannot tell.
+// `target` is a MethodInfo* and replaces type, method and args.
+struct unix_patch_desc     { uint32_t size; unix_str name, type, method, args;
+                             const uint32_t* shape; uint32_t shape_count, flags; void* detour; void* target;
+                             static constexpr uint32_t kAbiTag = 0x70746300u; };
+
+typedef enum : uint32_t { unix_web_no_redirects = 1 } unix_web_flags;
+// `headers` is "Name: value" per line, separated by \n. `timeout` covers the whole request, in seconds.
+struct unix_web_desc       { uint32_t size, flags; unix_str method, url, headers; const void* body; uint64_t body_size;
+                             double timeout; uint64_t max_bytes;
+                             static constexpr uint32_t kAbiTag = 0x77627200u; };
+// `error` is empty when the server answered, whatever its status. The pointers end with the callback.
+struct unix_web_result     { uint32_t size; int32_t status; unix_str error, headers; const void* body; uint64_t body_size;
+                             static constexpr uint32_t kAbiTag = 0x77626100u; };
+typedef void  (UNIX_CC* unix_cb_web)(void* ud, const unix_web_result*);
+
+/* ---- kit: tabs and cards on a QuickMenu page ---- */
+
+typedef enum : uint32_t {
+    unix_kit_feature = 1,      // a tile that switches something on and off; switch, slider, choice and link parts can be added to it
+    unix_kit_switch,
+    unix_kit_slider,
+    unix_kit_choice,
+    unix_kit_button,
+    unix_kit_link,             // a row that opens something
+    unix_kit_value,            // a label with a text
+    unix_kit_note,
+    unix_kit_color,
+    unix_kit_stat,             // a tile with a number over its name
+    unix_kit_person            // a picture, a name, a line under it and up to four buttons
+} unix_kit_kind;
+enum : uint32_t { unix_kit_wide = 1u<<0, unix_kit_danger = 1u<<1, unix_kit_accent = 1u<<2,
+                  unix_kit_press = 1u<<3 };   // a value or person row can be pressed as a whole
+enum : uint32_t { unix_kit_warn = 1u<<0 };    // unix_kit_card.flags
+enum : uint32_t { unix_kit_main = 1u<<0 };    // unix_kit_tab.flags: the page's own tab, made once and found again after that
+
+struct unix_kit_tab        { uint32_t size, flags; unix_str label; unix_icon icon;
+                             static constexpr uint32_t kAbiTag = 0x6b747400u; };
+struct unix_kit_card       { uint32_t size, flags; unix_str title, note;
+                             static constexpr uint32_t kAbiTag = 0x6b746300u; };
+// `detail` is the text of a value, or the line under a person's name, until the callback gives another. `options` are the choices
+// of a choice, or the buttons of a person. `curve` above 1 gives a slider finer steps at its low end. `color` tints a person's name.
+struct unix_kit_part       { uint32_t size; unix_kit_kind kind; uint32_t flags; unix_str label, detail, format, picture; unix_icon icon;
+                             float min, max, curve; const unix_str* options; uint32_t option_count; unix_color color;
+                             static constexpr uint32_t kAbiTag = 0x6b747000u; };
+
+typedef enum : uint32_t {
+    unix_kit_read = 0,         // fill in what the part shows; arrives with what it was given
+    unix_kit_change,           // the user changed it: `on`, `number`, `choice` or `color` is the new value
+    unix_kit_pressed,          // `choice` is the button of a person, or -1
+    unix_kit_released          // the part is gone and `ud` is not used again
+} unix_kit_op;
+// `row` is the index of a row given to kit.set_rows. A `blocked` text greys the part out and says why.
+struct unix_kit_state      { uint32_t size; unix_kit_op op; uint32_t row; bool on, pending; float number; int32_t choice;
+                             unix_color color; char text[192]; char blocked[96];
+                             static constexpr uint32_t kAbiTag = 0x6b747300u; };
+typedef void  (UNIX_CC* unix_cb_kit)(void* ud, unix_kit_state*);
+
 // Studio's PageDesc: the icon is a UIKit glyph string, the body draws outside any frame the
 // host owns, and `available` gates the page in the sidebar.
 struct unix_page_desc   { uint32_t size; unix_str id, title, icon_glyph; uint32_t group;
@@ -960,6 +1063,9 @@ inline constexpr uint32_t kUnixAbiTags[] = {
     unix_keyboard_desc::kAbiTag, unix_hud_sample::kAbiTag, unix_hud_widget_desc::kAbiTag,
     unix_avatar_ev::kAbiTag, unix_app_state::kAbiTag, unix_app_ev::kAbiTag,
     unix_location::kAbiTag, unix_module_ev::kAbiTag,
+    unix_component_msg::kAbiTag, unix_component_desc::kAbiTag, unix_patch_desc::kAbiTag,
+    unix_web_desc::kAbiTag, unix_web_result::kAbiTag,
+    unix_kit_tab::kAbiTag, unix_kit_card::kAbiTag, unix_kit_part::kAbiTag, unix_kit_state::kAbiTag,
 };
 consteval bool UnixTagsAreUnique() {
     for (size_t i = 1; i < sizeof(kUnixAbiTags) / sizeof(*kUnixAbiTags); ++i)

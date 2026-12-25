@@ -15,6 +15,7 @@
 #include <initializer_list>
 #include <memory>
 #include <optional>
+#include <source_location>
 #include <span>
 #include <string>
 #include <string_view>
@@ -41,9 +42,11 @@ class UISurface; class UIPage; class UISubPage; class UISection; class UIMainMen
 class UIMainMenuSubPage;
 class UIFoldout; class UIButton; class UILabel;
 class UIToggle; class UISlider; class UIEnumSelector; class UISeparator; class UICornerButton;
-class UITextInput; class UIList; class UIChips;
+class UITextInput; class UIList; class UIChips; class UITab; class UICard;
 class UIUserButton; class UIUserRow; class Nameplate; class Tween; class Hotkey; class StudioPage;
 class KeyboardRequest; class HudWidget;
+// Tasks and settings (unix/task.hpp, unix/setting.hpp)
+template <class T = void> class Task; class TaskHandle; class TaskScope; template <class T> class Setting;
 
 using Color = unix_color;   using Vec2 = unix_vec2;  using Vec3 = unix_vec3; using Vec4 = unix_vec4;
 using Rect  = unix_rect;    using Icon = unix_icon;  using Status = unix_status;
@@ -393,6 +396,8 @@ public:
     /// <summary>Defined in <unix/il2cpp.hpp>; include it to call this.</summary>
     [[nodiscard]] PlayerRank  GetRank() const;
     [[nodiscard]] Color       GetRankColor() const;
+    /// <summary>Awaitable: continues when this player leaves, while its object is still alive.</summary>
+    template <class = void> [[nodiscard]] Task<LeaveReason> Left() const;
     friend bool operator==(Player a, Player b) noexcept { return a.m_raw == b.m_raw; }
 private:
     void* m_raw = nullptr;
@@ -542,6 +547,14 @@ protected:
 #undef UNIX_SERVICE_ACCESSOR
 };
 
+namespace detail {
+struct FeatureHost {
+    virtual ~FeatureHost() = default;
+    /// <summary>Any thread.</summary>
+    virtual void SetPaused(bool paused) = 0;
+};
+}   // namespace detail
+
 /// <summary>Optional base class. Only the hooks you override are subscribed. Every override
 /// must be public: the desc filler is a non-member and is access-checked against the subclass.</summary>
 class Module : protected Services {
@@ -567,8 +580,6 @@ public:
     /// <summary>The 7.0 player phases (Awake, Joined, JoinedComplete, Left). Overriding any player
     /// hook subscribes the single on_player slot. EnteredRoom/LeftRoom use their typed hooks.</summary>
     virtual void OnPlayer(const PlayerEvent&) {}
-    /// <summary>Deprecated 8.2 (UNIX0051), removed 9.0: override OnPlayerJoining.</summary>
-    virtual void OnPlayerAwake (Player) {}
     virtual void OnPlayerJoined(Player) {}
     virtual void OnPlayerLeft  (Player) {}
     virtual void OnUpdatePlayer(Player) {}
@@ -590,18 +601,30 @@ public:
     /// <summary>Photon network thread. Returning false suppresses the event game-wide.</summary>
     virtual bool OnPhoton(const PhotonEvent&) { return true; }
 
+    /// <summary>Starts a task that ends with this module: at once on the Unity main thread, else in the next frame.</summary>
+    template <class T> TaskHandle Run(Task<T> task, const std::source_location& where = std::source_location::current());
+
+    /// <summary>Makes a feature that this module owns and runs. Needs unix/feature.hpp.</summary>
+    template <class T, class... A> T& AddFeature(A&&... arguments);
+
     /// <summary>Fans one on_player event out to OnPlayer plus the matching typed hook.</summary>
     void DispatchPlayer(const PlayerEvent& e);
+    /// <summary>Pauses the features, then calls OnEnabled.</summary>
+    void DispatchEnabled(bool on) {
+        if (m_features) m_features->SetPaused(!on);
+        OnEnabled(on);
+    }
+
+private:
+    std::shared_ptr<TaskScope>           m_tasks;
+    std::shared_ptr<detail::FeatureHost> m_features;
 };
 
 inline void Module::DispatchPlayer(const PlayerEvent& e) {
     if (e.phase < unix_player_entered_room) OnPlayer(e);
     const PlayerLifecycleEvent ev = PlayerLifecycleEvent::From(e);
     switch (e.phase) {
-    case unix_player_awake:
-        OnPlayerAwake(Player{ e.player });
-        OnPlayerJoining(ev);
-        break;
+    case unix_player_awake:           OnPlayerJoining(ev); break;
     case unix_player_joined:          OnPlayerJoined(Player{ e.player }); break;
     case unix_player_joined_complete: OnPlayerJoinComplete(ev); break;
     case unix_player_left:
@@ -677,20 +700,46 @@ inline void* const kDeniedStubs[kSymCount] = {
 #include <unix/unix_exports.inc>
 };
 
-// Deprecation markers are called from template bodies inside this level-1 region, so the
-// C4996 names the module's call site but stays a warning under /sdl (which errors on C4996).
-#pragma warning(push)
-#pragma warning(1 : 4996)
+/// <summary>Something declared at namespace scope that has to happen when the module loads.</summary>
+class StartupItem {
+public:
+    StartupItem(const StartupItem&) = delete;
+    StartupItem& operator=(const StartupItem&) = delete;
+    /// <returns>False to refuse the load.</returns>
+    virtual bool Begin() = 0;
+protected:
+    StartupItem() noexcept;
+    ~StartupItem() = default;
+private:
+    friend bool RunStartup();
+    StartupItem* m_next = nullptr;
+};
+bool RunStartup();
 
-/// <summary>Called only for a module that overrides Module::OnPlayerAwake, so the warning lands
-/// on that module's build.</summary>
-[[deprecated("UNIX0051: Module::OnPlayerAwake is removed in 9.0; override OnPlayerJoining(const PlayerLifecycleEvent&)")]]
-inline void OverridesOnPlayerAwake() noexcept {}
+/// <summary>Something that has to be put back when the module goes away, while its members still exist.</summary>
+class EndItem {
+public:
+    EndItem(const EndItem&) = delete;
+    EndItem& operator=(const EndItem&) = delete;
+    /// <param name="destroy">True on the Unity main thread. False when the game is quitting: let go without touching it.</param>
+    virtual void OnEnd(bool destroy) noexcept = 0;
+protected:
+    EndItem();
+    ~EndItem();
+};
+/// <summary>Asks the host to tell this image before the module goes away.</summary>
+/// <returns>False when that has already happened.</returns>
+bool KnowEnd();
+
+/// <summary>The same desc, with the startup items in front of its on_load when there are any.</summary>
+const unix_module_desc* WithStartup(const unix_module_desc* desc);
 
 /// <summary>Fills a desc from a UNIx::Module subclass, subscribing only the overridden hooks.
 /// Detection is by member-pointer TYPE identity, which is exact at compile time.</summary>
 template <class T>
 const unix_module_desc* DescFor(T* self) {
+    static_assert(!requires(T& t, Player p) { t.OnPlayerAwake(p); },
+                  "UNIX0051: Module::OnPlayerAwake was removed in 9.0; override OnPlayerJoining(const PlayerLifecycleEvent&)");
     static unix_module_desc d{};
     d.size = sizeof(d);
     d.user = self;
@@ -700,8 +749,7 @@ const unix_module_desc* DescFor(T* self) {
                   return static_cast<T*>(u)->OnLoad(); };)
     UNIX_HOOK(OnUnload, void (Module::*)(),
               d.on_unload = [](void* u) { static_cast<T*>(u)->OnUnload(); };)
-    UNIX_HOOK(OnEnabled, void (Module::*)(bool),
-              d.on_enabled = [](void* u, bool on) { static_cast<T*>(u)->OnEnabled(on); };)
+    d.on_enabled = [](void* u, bool on) { static_cast<T*>(u)->DispatchEnabled(on); };
     UNIX_HOOK(OnUpdate, void (Module::*)(float),
               d.on_update = [](void* u, float dt) { static_cast<T*>(u)->OnUpdate(dt); };)
     UNIX_HOOK(OnLateUpdate, void (Module::*)(),
@@ -734,10 +782,7 @@ const unix_module_desc* DescFor(T* self) {
                   return static_cast<T*>(u)->OnPhoton(*e); };)
     // One slot, many virtuals: subscribe if any of them moved, and let Module fan out.
     using LifecycleHook = void (Module::*)(const PlayerLifecycleEvent&);
-    if constexpr (!std::is_same_v<decltype(&T::OnPlayerAwake), void (Module::*)(Player)>)
-        OverridesOnPlayerAwake();
     if constexpr (!std::is_same_v<decltype(&T::OnPlayer),             void (Module::*)(const PlayerEvent&)> ||
-                  !std::is_same_v<decltype(&T::OnPlayerAwake),        void (Module::*)(Player)>             ||
                   !std::is_same_v<decltype(&T::OnPlayerJoined),       void (Module::*)(Player)>             ||
                   !std::is_same_v<decltype(&T::OnPlayerLeft),         void (Module::*)(Player)>             ||
                   !std::is_same_v<decltype(&T::OnPlayerEnteredRoom),  LifecycleHook>                         ||
@@ -754,8 +799,6 @@ const unix_module_desc* DescFor(T* self) {
 #undef UNIX_HOOK
     return &d;
 }
-
-#pragma warning(pop)
 
 }   // namespace detail
 }   // namespace UNIx
@@ -798,6 +841,12 @@ const unix_module_desc* DescFor(T* self) {
 #include <unix/services/actuation.hpp>
 #include <unix/services/photon.hpp>
 #include <unix/services/players.hpp>
+#include <unix/task.hpp>
+#include <unix/job.hpp>
+#include <unix/web.hpp>
+#include <unix/setting.hpp>
+#include <unix/kit.hpp>
+#include <unix/command.hpp>
 #if __has_include(<unix/services/telemetry.hpp>)
 #  include <unix/services/telemetry.hpp>
 #endif
@@ -845,10 +894,10 @@ template <> struct std::hash<UNIx::Player> {
     std::size_t operator()(UNIx::Player p) const noexcept { return std::hash<void*>{}(p.Raw()); }
 };
 
-// The module's own SDK MAJOR, minor and patch zeroed: a 7.3 module runs on any 7.x host and
-// degrades per symbol.
+// The oldest host this SDK's modules load on. 9.x only added to the 8.0 contract, so a 9.x module runs
+// on an 8.x host and degrades per symbol.
 #ifndef UNIX_MIN_HOST
-#  define UNIX_MIN_HOST (UNIX_SDK_VERSION & 0x00FF0000u)
+#  define UNIX_MIN_HOST UNIX_VER(8, 0, 0)
 #endif
 
 #define UNIX_MANIFEST(...)                                                    \
@@ -867,7 +916,7 @@ template <> struct std::hash<UNIx::Player> {
     const unix_module_desc* UNIX_CC UNIxModuleInit(const unix_context* ctx) { \
         if (!ctx || ctx->abi != UNIX_ABI || !::UNIx::detail::BindAll(ctx))     \
             return nullptr;                                                   \
-        return ::UNIx::detail::DescFor(&g_uxModule);                          \
+        return ::UNIx::detail::WithStartup(::UNIx::detail::DescFor(&g_uxModule)); \
     }
 
 /// Raw form for consumers with their own module system: fill a desc yourself.
@@ -876,7 +925,7 @@ template <> struct std::hash<UNIx::Player> {
     const unix_module_desc* UNIX_CC UNIxModuleInit(const unix_context* ctx) { \
         if (!ctx || ctx->abi != UNIX_ABI || !::UNIx::detail::BindAll(ctx))     \
             return nullptr;                                                   \
-        return FN(ctx);                                                       \
+        return ::UNIx::detail::WithStartup(FN(ctx));                          \
     }
 
 /// In-image form for a statically linked shim: UNIX_MODULE with both dllexports dropped and
@@ -891,7 +940,7 @@ template <> struct std::hash<UNIx::Player> {
         if (!ctx || ctx->abi != UNIX_ABI ||                                        \
             !::UNIx::detail::BindAll(ctx, ::UNIx::detail::g_self))                 \
             return nullptr;                                                        \
-        return ::UNIx::detail::DescFor(&g_uxModule_##TYPE);                        \
+        return ::UNIx::detail::WithStartup(::UNIx::detail::DescFor(&g_uxModule_##TYPE)); \
     }
 
 /// <summary>Declare a constant-initialised string table for a manifest list field.

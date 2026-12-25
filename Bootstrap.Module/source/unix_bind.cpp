@@ -1,11 +1,16 @@
 #include <unix/module.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <deque>
 #include <mutex>
 #include <unordered_map>
 #include <vector>
+
+// A module's own statics can hold Subscriptions, so this state has to outlive all of them.
+#pragma warning(disable : 4073)
+#pragma init_seg(lib)
 
 namespace UNIx::detail {
 namespace {
@@ -32,6 +37,19 @@ std::unordered_map<unix_handle, PageLive> g_pageLive;
 std::mutex g_loadMutex;
 struct LoadReg { const void* value; std::function<void()> writeback; };
 std::vector<LoadReg> g_loads;
+
+std::mutex   g_settingMutex;
+std::vector<SettingBase*> g_settings;
+bool         g_settingsLoad = false;
+
+std::mutex   g_scopeMutex;
+std::vector<TaskScope*> g_scopes;
+std::vector<EndItem*>   g_endItems;
+std::vector<std::shared_ptr<JobState>> g_jobs;
+bool         g_endKnown = false, g_ended = false;
+
+struct LastFrame { void* block; std::size_t size; };
+thread_local LastFrame t_lastFrame{};
 
 std::atomic<uint64_t> g_seen[64];
 
@@ -249,6 +267,161 @@ void RunLoadWriteback() {
     for (const std::function<void()>& fn : pending) if (fn) fn();
 }
 
+// ---- settings ----
+
+void SettingBase::AddSetting(SettingBase* setting) {
+    {
+        std::lock_guard<std::mutex> lock(g_settingMutex);
+        g_settings.push_back(setting);
+        if (!g_settingsLoad) return;
+    }
+    setting->Load();
+}
+
+void SettingBase::RemoveSetting(SettingBase* setting) noexcept {
+    std::lock_guard<std::mutex> lock(g_settingMutex);
+    std::erase(g_settings, setting);
+}
+
+static void LoadSettings() {
+    std::vector<SettingBase*> settings;
+    {
+        std::lock_guard<std::mutex> lock(g_settingMutex);
+        g_settingsLoad = true;
+        settings = g_settings;
+    }
+    for (SettingBase* setting : settings) setting->Load();
+}
+
+// ---- startup ----
+
+namespace {
+constinit StartupItem*  g_startup = nullptr;
+constinit bool          g_startupRan = false;
+// An image can hold several modules.
+struct Wrapped { unix_module_desc desc; bool (UNIX_CC* load)(void*, const unix_context*); };
+std::deque<Wrapped>     g_wrapped;
+}
+
+StartupItem::StartupItem() noexcept {
+    // Oldest first, which is the order of the declarations in a file.
+    StartupItem** at = &g_startup;
+    while (*at) at = &(*at)->m_next;
+    *at = this;
+}
+
+bool RunStartup() {
+    if (std::exchange(g_startupRan, true)) return true;
+    bool ok = true;
+    for (StartupItem* item = g_startup; item; item = item->m_next) ok &= item->Begin();
+    return ok;
+}
+
+const unix_module_desc* WithStartup(const unix_module_desc* desc) {
+    if (!desc || !g_startup) return desc;
+    Wrapped& own = g_wrapped.emplace_back(Wrapped{ {}, desc->on_load });
+    std::memcpy(&own.desc, desc, desc->size < sizeof(own.desc) ? desc->size : sizeof(own.desc));
+    own.desc.on_load = [](void* user, const unix_context* ctx) -> bool {
+        if (!RunStartup()) return false;
+        for (const Wrapped& one : g_wrapped)
+            if (one.desc.user == user && one.load) return one.load(user, ctx);
+        return true;
+    };
+    return &own.desc;
+}
+
+// ---- tasks ----
+
+void* AllocFrame(std::size_t size) noexcept {
+    void* block = g_d.task_alloc(g_self, static_cast<uint32_t>(size));
+    if (block) t_lastFrame = { block, size };
+    return block;
+}
+
+void FreeFrame(void* frame) noexcept { g_d.task_free(g_self, frame); }
+
+void* FrameOf(const void* inside) noexcept {
+    const auto at = reinterpret_cast<uintptr_t>(inside), begin = reinterpret_cast<uintptr_t>(t_lastFrame.block);
+    return at >= begin && at < begin + t_lastFrame.size ? t_lastFrame.block : nullptr;
+}
+
+static void LogEscaped(const char* kind, const std::source_location& where, const std::exception_ptr& error) noexcept {
+    try {
+        std::string what = "an exception of another type";
+        try { std::rethrow_exception(error); }
+        catch (const std::exception& e) { what = e.what(); }
+        catch (...) {}
+        std::string_view file = where.file_name();
+        file.remove_prefix(file.find_last_of("/\\") + 1);
+        Host::Get().Log().Error("the {} started at {}:{} ended with: {}", kind, file, where.line(), what);
+    } catch (...) {}
+}
+void LogTaskError(const std::source_location& where, const std::exception_ptr& error) noexcept { LogEscaped("task", where, error); }
+void LogJobError(const std::source_location& where, const std::exception_ptr& error) noexcept { LogEscaped("job", where, error); }
+
+bool AddJob(const std::shared_ptr<JobState>& job) {
+    if (!KnowEnd()) return false;
+    std::lock_guard<std::mutex> lock(g_scopeMutex);
+    std::erase_if(g_jobs, [](const auto& each) { return each->done.load(); });
+    g_jobs.push_back(job);
+    return true;
+}
+
+EndItem::EndItem() {
+    std::lock_guard<std::mutex> lock(g_scopeMutex);
+    g_endItems.push_back(this);
+}
+EndItem::~EndItem() {
+    std::lock_guard<std::mutex> lock(g_scopeMutex);
+    std::erase(g_endItems, this);
+}
+
+static void UNIX_CC EndAll(void*, bool destroy) {
+    std::vector<EndItem*> items;
+    std::vector<TaskScope*> scopes;
+    std::vector<std::shared_ptr<JobState>> jobs;
+    {
+        std::lock_guard<std::mutex> lock(g_scopeMutex);
+        g_ended = true;
+        items = g_endItems;
+        scopes = g_scopes;
+        jobs = g_jobs;
+    }
+    for (const auto& job : jobs) job->Stop();
+    // Newest first, because a later one can build on an earlier one.
+    for (auto item = items.rbegin(); item != items.rend(); ++item) {
+        {
+            std::lock_guard<std::mutex> lock(g_scopeMutex);
+            if (std::find(g_endItems.begin(), g_endItems.end(), *item) == g_endItems.end()) continue;
+        }
+        (*item)->OnEnd(destroy);
+    }
+    for (TaskScope* scope : scopes) {
+        {
+            // Destroying one task can take another scope with it.
+            std::lock_guard<std::mutex> lock(g_scopeMutex);
+            if (std::find(g_scopes.begin(), g_scopes.end(), scope) == g_scopes.end()) continue;
+        }
+        if (destroy) scope->StopAll(); else scope->Abandon();
+    }
+    if (!destroy) {
+        // The process ends its threads before the destructors of statics run. Nobody may wait for a job then.
+        for (const auto& job : jobs) job->Finish();
+        return;
+    }
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
+    std::size_t busy = 0;
+    for (const auto& job : jobs) busy += !job->WaitDone(until);
+    if (busy) Host::Get().Log().Warn("{} jobs did not stop in time", busy);
+}
+
+bool KnowEnd() {
+    std::lock_guard<std::mutex> lock(g_scopeMutex);
+    if (g_ended) return false;
+    if (!g_endKnown) g_endKnown = g_d.task_on_end(g_self, &EndAll, nullptr) == unix_ok;
+    return true;
+}
+
 bool BindAll(const unix_context* ctx, unix_self self) {
     if (!ctx || !ctx->bind) return false;
 
@@ -308,7 +481,61 @@ bool BindAll(const unix_context* ctx, unix_self self) {
             g_d.log_write(g_self, static_cast<uint32_t>(ok ? LogLevel::Log : LogLevel::Error),
                           unix_str{ buf, static_cast<uint32_t>(n) });
     }
+    if (ok) LoadSettings();
     return ok;
 }
 
 } // namespace UNIx::detail
+
+namespace UNIx {
+
+TaskScope::TaskScope() {
+    std::lock_guard<std::mutex> lock(detail::g_scopeMutex);
+    detail::g_scopes.push_back(this);
+}
+
+TaskScope::~TaskScope() {
+    {
+        std::lock_guard<std::mutex> lock(detail::g_scopeMutex);
+        std::erase(detail::g_scopes, this);
+    }
+    StopAll();
+}
+
+bool TaskScope::Add(const std::shared_ptr<detail::TaskRoot>& root) {
+    if (!detail::KnowEnd()) { root->Destroy(); return false; }
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (m_tasks.size() >= m_prune) {
+            std::erase_if(m_tasks, [](const auto& task) { return task->done && !task->frame; });
+            m_prune = m_tasks.size() * 2 + 16;
+        }
+        m_tasks.push_back(root);
+    }
+    if (detail::g_d.core_thread(detail::g_self) == unix_thread_unity_main) {
+        root->Start();
+        return true;
+    }
+    auto* later = new std::shared_ptr<detail::TaskRoot>(root);
+    return detail::g_d.core_run_on_main(detail::g_self, [](void* ud) {
+        const std::unique_ptr<std::shared_ptr<detail::TaskRoot>> held(static_cast<std::shared_ptr<detail::TaskRoot>*>(ud));
+        (*held)->Start();
+    }, later) == unix_ok;
+}
+
+void TaskScope::StopAll() {
+    std::vector<std::shared_ptr<detail::TaskRoot>> tasks;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        tasks.swap(m_tasks);
+    }
+    for (const auto& task : tasks) task->Stop();
+}
+
+void TaskScope::Abandon() noexcept {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    for (const auto& task : m_tasks) { task->frame = {}; task->done = true; }
+    m_tasks.clear();
+}
+
+} // namespace UNIx

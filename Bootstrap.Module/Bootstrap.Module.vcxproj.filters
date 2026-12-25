@@ -72,9 +72,6 @@
     <ClCompile Include="source\VRChat\VRCObjectPool.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="source\VRChat\VRChatEvents.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="source\VRChat\LocalizableString.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -159,9 +156,6 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\VRChat\UdonBehaviour.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\VRChat\VRChatEvents.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\VRChat\LocalizableString.hpp">

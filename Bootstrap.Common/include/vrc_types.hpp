@@ -2321,6 +2321,7 @@ namespace Bootstrap {
         int root;
         int container;
         int quickMenu;
+        void* PoseStep;
     };
 
     struct MicTestControllerData {
@@ -2845,6 +2846,7 @@ namespace Bootstrap {
         int   leftRay = -1;
         int   rayHitType = -1;          // ray offset of the Int32 hit-type flags
         int   hitUiMask = 0;            // Ui | UiSelectable | Web
+        int   rayUiShape = -1;          // ray offset of the VRC_UiShape the laser last hit
     };
 
     struct VRCTrackingManagerData {

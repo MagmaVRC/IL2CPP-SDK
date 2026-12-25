@@ -21,8 +21,9 @@ namespace UNIx {
     /// <summary>What kind of image this module was loaded as.</summary>
     enum class HostKind : uint32_t {
         Native = unix_host_native, Vm = unix_host_vm, Static = unix_host_static,
+        Managed = unix_host_managed,
     };
-    static_assert(static_cast<uint32_t>(HostKind::Static) == unix_host_static);
+    static_assert(static_cast<uint32_t>(HostKind::Managed) == unix_host_managed && unix_host_managed == 3);
 
     /// <summary>Which of the host's threads is running the current call.</summary>
     enum class ThreadKind : uint32_t {

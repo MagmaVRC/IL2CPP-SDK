@@ -1,6 +1,11 @@
 #if !defined(UNIX_EXPORT) || !defined(UNIX_REMOVED) || !defined(UNIX_ALIAS)
 #  error "define UNIX_EXPORT, UNIX_REMOVED and UNIX_ALIAS before including unix_exports.inc"
 #endif
+// A retired row is gone from the SDK and still served to modules built before that. Only the host and the
+// loader define UNIX_RETIRED; for a module the row does not exist.
+#ifndef UNIX_RETIRED
+#  define UNIX_RETIRED(ns, n, r, a, ...)
+#endif
 
 UNIX_EXPORT (core, module_name,      uint32_t,    (unix_self, char*, uint32_t),                                     .since = UNIX_VER(7,0,0), .thread = Thread::Any)
 UNIX_EXPORT (core, module_kind,      uint32_t,    (unix_self),                                                      .since = UNIX_VER(7,0,0), .thread = Thread::Any)
@@ -88,6 +93,7 @@ UNIX_EXPORT (config, remove_key, void,       (unix_self, unix_str),             
 UNIX_EXPORT (config, get_keys,   uint32_t,   (unix_self, char*, uint32_t),                     .since = UNIX_VER(7,0,0), .caps = unix_cap_config, .thread = Thread::Any)
 UNIX_EXPORT (config, clear,      void,       (unix_self),                                      .since = UNIX_VER(7,0,0), .caps = unix_cap_config, .thread = Thread::Any)
 UNIX_EXPORT (config, save,       void,       (unix_self),                                      .since = UNIX_VER(7,0,0), .caps = unix_cap_config, .thread = Thread::Any)
+UNIX_EXPORT (config, save_soon,  void,       (unix_self),                                      .since = UNIX_VER(9,0,0), .caps = unix_cap_config, .thread = Thread::Any)
 UNIX_REMOVED(config, set_json,   void,       (unix_self, unix_str, unix_str),        .since = UNIX_VER(6,0,0), .removed = UNIX_VER(7,0,0), .replacement = "config.set_blob", .code = "UNIX0010", .caps = unix_cap_config, .thread = Thread::Any)
 UNIX_REMOVED(config, get_json,   uint32_t,   (unix_self, unix_str, char*, uint32_t), .since = UNIX_VER(6,0,0), .removed = UNIX_VER(7,0,0), .replacement = "config.get_blob", .code = "UNIX0011", .caps = unix_cap_config, .thread = Thread::Any)
 
@@ -111,8 +117,8 @@ UNIX_EXPORT (menu, remove_button,        unix_status, (unix_self, unix_handle), 
 UNIX_EXPORT (menu, set_button_text,      unix_status, (unix_self, unix_handle, unix_str),                   .since = UNIX_VER(7,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
 UNIX_EXPORT (menu, set_button_icon,      unix_status, (unix_self, unix_handle, unix_icon),                  .since = UNIX_VER(7,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
 UNIX_EXPORT (menu, set_button_color,     unix_status, (unix_self, unix_handle, unix_color),                 .since = UNIX_VER(7,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
-UNIX_EXPORT (menu, set_button_enabled,   unix_status, (unix_self, unix_handle, bool),                       .since = UNIX_VER(7,0,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .replacement = "menu.set_control_enabled", .code = "UNIX0043", .caps = unix_cap_menu, .thread = Thread::UnityMain)
-UNIX_EXPORT (menu, set_button_visible,   unix_status, (unix_self, unix_handle, bool),                       .since = UNIX_VER(7,0,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .replacement = "menu.set_control_visible", .code = "UNIX0044", .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_RETIRED(menu, set_button_enabled,   unix_status, (unix_self, unix_handle, bool),                       .since = UNIX_VER(7,0,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .retired = UNIX_VER(9,0,0), .replacement = "menu.set_control_enabled", .code = "UNIX0043", .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_RETIRED(menu, set_button_visible,   unix_status, (unix_self, unix_handle, bool),                       .since = UNIX_VER(7,0,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .retired = UNIX_VER(9,0,0), .replacement = "menu.set_control_visible", .code = "UNIX0044", .caps = unix_cap_menu, .thread = Thread::UnityMain)
 UNIX_EXPORT (menu, button_object,        void*,       (unix_self, unix_handle),                             .since = UNIX_VER(7,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
 UNIX_EXPORT (menu, add_label,            unix_handle, (unix_self, unix_handle, unix_str),                   .since = UNIX_VER(7,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
 UNIX_EXPORT (menu, set_label_text,       unix_status, (unix_self, unix_handle, unix_str),                   .since = UNIX_VER(7,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
@@ -243,7 +249,7 @@ UNIX_EXPORT (users, set_row_front,   unix_status, (unix_self, unix_handle, bool)
 UNIX_EXPORT (users, add_foldout,     unix_handle, (unix_self, unix_handle, const unix_foldout_desc*), .since = UNIX_VER(7,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
 UNIX_EXPORT (users, set_button_text, unix_status, (unix_self, unix_handle, unix_str),                 .since = UNIX_VER(7,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
 UNIX_EXPORT (users, set_button_icon, unix_status, (unix_self, unix_handle, unix_icon),                .since = UNIX_VER(7,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
-UNIX_EXPORT (users, set_button_visible, unix_status, (unix_self, unix_handle, bool),                  .since = UNIX_VER(7,5,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .replacement = "users.set_control_visible", .code = "UNIX0045", .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_RETIRED(users, set_button_visible, unix_status, (unix_self, unix_handle, bool),                  .since = UNIX_VER(7,5,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .retired = UNIX_VER(9,0,0), .replacement = "users.set_control_visible", .code = "UNIX0045", .caps = unix_cap_menu, .thread = Thread::UnityMain)
 UNIX_EXPORT (users, selected,        void*,       (unix_self, void**),                                .since = UNIX_VER(7,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
 UNIX_EXPORT (users, selected_id,     uint32_t,    (unix_self, char*, uint32_t),                       .since = UNIX_VER(7,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
 UNIX_EXPORT (users, selected_name,   uint32_t,    (unix_self, char*, uint32_t),                       .since = UNIX_VER(7,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
@@ -272,10 +278,10 @@ UNIX_EXPORT (users, set_button_detail,   unix_status, (unix_self, unix_handle, u
 UNIX_EXPORT (users, set_button_style,    unix_status, (unix_self, unix_handle, uint32_t),                 .since = UNIX_VER(8,3,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
 UNIX_EXPORT (users, set_pill_label,      unix_status, (unix_self, unix_handle, unix_str, uint32_t),       .since = UNIX_VER(8,3,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
 
-UNIX_EXPORT (tween, anchored_pos,  unix_handle, (unix_self, void*, unix_vec2, unix_vec2, uint32_t, uint32_t, unix_cb_tween, void*), .since = UNIX_VER(7,0,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .replacement = "tween.play", .code = "UNIX0046", .thread = Thread::UnityMain)
-UNIX_EXPORT (tween, local_pos,     unix_handle, (unix_self, void*, unix_vec3, unix_vec3, uint32_t, uint32_t, unix_cb_tween, void*), .since = UNIX_VER(7,0,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .replacement = "tween.play", .code = "UNIX0047", .thread = Thread::UnityMain)
-UNIX_EXPORT (tween, local_scale,   unix_handle, (unix_self, void*, unix_vec3, unix_vec3, uint32_t, uint32_t, unix_cb_tween, void*), .since = UNIX_VER(7,0,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .replacement = "tween.play", .code = "UNIX0048", .thread = Thread::UnityMain)
-UNIX_EXPORT (tween, value,         unix_handle, (unix_self, float, float, uint32_t, uint32_t, unix_cb_tween, void*),                .since = UNIX_VER(7,0,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .replacement = "tween.play", .code = "UNIX0049", .thread = Thread::UnityMain)
+UNIX_RETIRED(tween, anchored_pos,  unix_handle, (unix_self, void*, unix_vec2, unix_vec2, uint32_t, uint32_t, unix_cb_tween, void*), .since = UNIX_VER(7,0,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .retired = UNIX_VER(9,0,0), .replacement = "tween.play", .code = "UNIX0046", .thread = Thread::UnityMain)
+UNIX_RETIRED(tween, local_pos,     unix_handle, (unix_self, void*, unix_vec3, unix_vec3, uint32_t, uint32_t, unix_cb_tween, void*), .since = UNIX_VER(7,0,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .retired = UNIX_VER(9,0,0), .replacement = "tween.play", .code = "UNIX0047", .thread = Thread::UnityMain)
+UNIX_RETIRED(tween, local_scale,   unix_handle, (unix_self, void*, unix_vec3, unix_vec3, uint32_t, uint32_t, unix_cb_tween, void*), .since = UNIX_VER(7,0,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .retired = UNIX_VER(9,0,0), .replacement = "tween.play", .code = "UNIX0048", .thread = Thread::UnityMain)
+UNIX_RETIRED(tween, value,         unix_handle, (unix_self, float, float, uint32_t, uint32_t, unix_cb_tween, void*),                .since = UNIX_VER(7,0,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .retired = UNIX_VER(9,0,0), .replacement = "tween.play", .code = "UNIX0049", .thread = Thread::UnityMain)
 UNIX_EXPORT (tween, cancel_all,    unix_status, (unix_self),                                                                        .since = UNIX_VER(7,0,0), .thread = Thread::UnityMain)
 UNIX_EXPORT (tween, cancel_target, unix_status, (unix_self, void*),                                                                 .since = UNIX_VER(7,0,0), .thread = Thread::UnityMain)
 UNIX_EXPORT (tween, play,          unix_handle, (unix_self, const unix_tween_desc*),                                         .since = UNIX_VER(8,0,0), .thread = Thread::UnityMain)
@@ -425,8 +431,8 @@ UNIX_EXPORT (player, set_eye_height,         unix_status, (unix_self, void*, flo
 UNIX_EXPORT (player, set_plate_color,        unix_status, (unix_self, void*, unix_color),                              .since = UNIX_VER(7,1,0), .caps = unix_cap_players, .thread = Thread::UnityMain)
 UNIX_EXPORT (player, restore_plate_color,    unix_status, (unix_self, void*),                                          .since = UNIX_VER(7,1,0), .caps = unix_cap_players, .thread = Thread::UnityMain)
 UNIX_EXPORT (player, set_plate_visible,      unix_status, (unix_self, void*, int32_t),                                 .since = UNIX_VER(7,1,0), .caps = unix_cap_players, .thread = Thread::UnityMain)
-UNIX_EXPORT (player, is_owner,               bool,        (unix_self, void*, void*),                                   .since = UNIX_VER(7,1,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .replacement = "net.is_owner",  .code = "UNIX0041", .caps = unix_cap_players, .thread = Thread::UnityMain)
-UNIX_EXPORT (player, take_ownership,         unix_status, (unix_self, void*, void*),                                   .since = UNIX_VER(7,1,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .replacement = "net.set_owner", .code = "UNIX0042", .caps = unix_cap_players, .thread = Thread::UnityMain)
+UNIX_RETIRED(player, is_owner,               bool,        (unix_self, void*, void*),                                   .since = UNIX_VER(7,1,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .retired = UNIX_VER(9,0,0), .replacement = "net.is_owner",  .code = "UNIX0041", .caps = unix_cap_players, .thread = Thread::UnityMain)
+UNIX_RETIRED(player, take_ownership,         unix_status, (unix_self, void*, void*),                                   .since = UNIX_VER(7,1,0), .deprecated = UNIX_VER(8,0,0), .removal = UNIX_VER(9,0,0), .retired = UNIX_VER(9,0,0), .replacement = "net.set_owner", .code = "UNIX0042", .caps = unix_cap_players, .thread = Thread::UnityMain)
 UNIX_EXPORT (player, enable_pickups,         unix_status, (unix_self, void*, bool),                                    .since = UNIX_VER(7,1,0), .caps = unix_cap_players, .thread = Thread::UnityMain)
 UNIX_EXPORT (player, pickup_in_hand,         void*,       (unix_self, void*, uint32_t),                                .since = UNIX_VER(7,1,0), .caps = unix_cap_players, .thread = Thread::UnityMain)
 UNIX_EXPORT (player, haptic,                 unix_status, (unix_self, void*, uint32_t, float, float, float),           .since = UNIX_VER(7,1,0), .caps = unix_cap_players, .thread = Thread::UnityMain)
@@ -528,6 +534,42 @@ UNIX_EXPORT (streamer, active,    bool, (unix_self),                     .since 
 UNIX_EXPORT (streamer, desktop,   bool, (unix_self),                     .since = UNIX_VER(8,2,0), .thread = Thread::Any)
 UNIX_EXPORT (streamer, mask_self, bool, (unix_self, unix_str, unix_str), .since = UNIX_VER(8,2,0), .thread = Thread::Any)
 
+UNIX_EXPORT (task, wait,         uint64_t,    (unix_self, uint32_t, double, unix_cb_task, void*),                .since = UNIX_VER(9,0,0), .thread = Thread::UnityMain)
+UNIX_EXPORT (task, unwait,       unix_status, (unix_self, uint64_t),                                             .since = UNIX_VER(9,0,0), .thread = Thread::UnityMain)
+UNIX_EXPORT (task, worker,       unix_status, (unix_self, uint32_t, unix_cb_task, unix_cb_task, void*),          .since = UNIX_VER(9,0,0), .thread = Thread::Any)
+UNIX_EXPORT (task, on_end,       unix_status, (unix_self, unix_cb_end, void*),                                   .since = UNIX_VER(9,0,0), .thread = Thread::Any)
+UNIX_EXPORT (task, alloc,        void*,       (unix_self, uint32_t),                                             .since = UNIX_VER(9,0,0), .thread = Thread::Any)
+UNIX_EXPORT (task, free,         void,        (unix_self, void*),                                                .since = UNIX_VER(9,0,0), .thread = Thread::Any)
+UNIX_EXPORT (task, touch,        void,        (unix_self, void*),                                                .since = UNIX_VER(9,0,0), .thread = Thread::Any)
+
+UNIX_EXPORT (component, available,    bool,        (unix_self),                                                       .since = UNIX_VER(9,0,0), .thread = Thread::UnityMain)
+UNIX_EXPORT (component, define,       uint32_t,    (unix_self, const unix_component_desc*),                           .since = UNIX_VER(9,0,0), .thread = Thread::UnityMain)
+UNIX_EXPORT (component, il2cpp_class, void*,       (unix_self, uint32_t),                                             .since = UNIX_VER(9,0,0), .thread = Thread::UnityMain)
+UNIX_EXPORT (component, add,          void*,       (unix_self, uint32_t, void*, void*),                               .since = UNIX_VER(9,0,0), .thread = Thread::UnityMain)
+UNIX_EXPORT (component, peer,         void*,       (unix_self, uint32_t, void*),                                      .since = UNIX_VER(9,0,0), .thread = Thread::UnityMain)
+UNIX_EXPORT (component, list,         uint32_t,    (unix_self, uint32_t, void**, uint32_t),                           .since = UNIX_VER(9,0,0), .thread = Thread::UnityMain)
+
+UNIX_EXPORT (patch, create,       uint32_t,    (unix_self, const unix_patch_desc*, void**, int32_t**),            .since = UNIX_VER(9,0,0), .caps = unix_cap_hooks, .thread = Thread::Any)
+UNIX_EXPORT (patch, remove,       unix_status, (unix_self, uint32_t),                                             .since = UNIX_VER(9,0,0), .caps = unix_cap_hooks, .thread = Thread::Any)
+UNIX_EXPORT (patch, fault,        bool,        (unix_self, uint32_t, unix_str),                                  .since = UNIX_VER(9,0,0), .caps = unix_cap_hooks, .thread = Thread::Any)
+
+UNIX_EXPORT (objects, watch,      unix_handle, (unix_self, unix_str, unix_cb_object, void*),                      .since = UNIX_VER(9,0,0), .thread = Thread::UnityMain)
+UNIX_EXPORT (objects, list,       uint32_t,    (unix_self, unix_handle, void**, uint32_t),                        .since = UNIX_VER(9,0,0), .thread = Thread::UnityMain)
+
+UNIX_EXPORT (web, send,           uint64_t,    (unix_self, const unix_web_desc*, unix_cb_web, void*),             .since = UNIX_VER(9,0,0), .caps = unix_cap_net, .thread = Thread::Any)
+UNIX_EXPORT (web, cancel,         unix_status, (unix_self, uint64_t),                                             .since = UNIX_VER(9,0,0), .caps = unix_cap_net, .thread = Thread::Any)
+
+UNIX_EXPORT (kit, add_tab,        uint32_t,    (unix_self, unix_handle, const unix_kit_tab*),                     .since = UNIX_VER(9,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (kit, add_card,       uint32_t,    (unix_self, uint32_t, const unix_kit_card*),                       .since = UNIX_VER(9,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (kit, add_part,       uint32_t,    (unix_self, uint32_t, const unix_kit_part*, unix_cb_kit, void*),   .since = UNIX_VER(9,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (kit, set_rows,       unix_status, (unix_self, uint32_t, const unix_kit_part*, uint32_t, uint32_t, unix_cb_kit, void*), .since = UNIX_VER(9,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (kit, set_text,       unix_status, (unix_self, uint32_t, unix_str, unix_str),                         .since = UNIX_VER(9,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (kit, set_visible,    unix_status, (unix_self, uint32_t, bool),                                       .since = UNIX_VER(9,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (kit, remove,         unix_status, (unix_self, uint32_t),                                             .since = UNIX_VER(9,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (kit, show_tab,       unix_status, (unix_self, uint32_t),                                             .since = UNIX_VER(9,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+UNIX_EXPORT (kit, refresh,        unix_status, (unix_self, unix_handle),                                          .since = UNIX_VER(9,0,0), .caps = unix_cap_menu, .thread = Thread::UnityMain)
+
 #undef UNIX_EXPORT
 #undef UNIX_REMOVED
 #undef UNIX_ALIAS
+#undef UNIX_RETIRED

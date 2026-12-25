@@ -467,9 +467,8 @@ namespace IL2CPP {
 
 	inline unsigned int il2cppFieldInfo::token() const noexcept {
 		const il2cpp_exports* o = StructOffsets();
-		if (!o) return 0;
-		int32_t off = o->m_offFieldToken >= 0 ? o->m_offFieldToken : 0x08;
-		return static_cast<unsigned int>(SafeReadI32At(this, off));
+		if (!o || o->m_offFieldToken < 0) return 0;
+		return static_cast<unsigned int>(SafeReadI32At(this, o->m_offFieldToken));
 	}
 
 	inline void* il2cppMethodInfo::code_pointer() const noexcept {
